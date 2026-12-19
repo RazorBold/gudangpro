@@ -54,6 +54,8 @@ const isoF = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
 export const angka = (n) => (n == null ? '–' : nf.format(n));
 export const jam = (d) => tf.format(new Date(d));
 export const tanggal = (d) => df.format(new Date(d));
+const bf = new Intl.DateTimeFormat('id-ID', { month: 'short', year: 'numeric', timeZone: TZ });
+export const bulan = (d) => bf.format(new Date(d));
 export const tanggalPanjang = (d) => lf.format(d);
 export const hariIni = (mundur = 0) => isoF.format(new Date(Date.now() - mundur * 864e5));
 export const waktu = (d) => (isoF.format(new Date(d)) === hariIni() ? jam(d) : `${tanggal(d)}, ${jam(d)}`);

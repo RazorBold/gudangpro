@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
-import { ArrowDownToLine, BarChart3, Boxes, House, LogOut, Menu, Settings, Truck, X } from 'lucide-react';
+import { ArrowDownToLine, BarChart3, Boxes, History, House, LogOut, Menu, Settings, Truck, X } from 'lucide-react';
 import '@fontsource-variable/archivo/wdth.css';
 import './style.css';
 import { api } from './api.js';
@@ -15,6 +15,7 @@ import NotaForm from './pages/NotaForm.jsx';
 import NotaDetail from './pages/NotaDetail.jsx';
 import Tugas from './pages/Tugas.jsx';
 import { BarangMasuk, Stok } from './pages/Stok.jsx';
+import Riwayat from './pages/Riwayat.jsx';
 import Laporan from './pages/Laporan.jsx';
 import Pengaturan from './pages/Pengaturan.jsx';
 
@@ -24,6 +25,7 @@ const MENU = [
   ['/nota', 'Nota & Pengiriman', Truck],
   ['/stok', 'Stok Barang', Boxes],
   ['/barang-masuk', 'Barang Masuk', ArrowDownToLine],
+  ['/riwayat', 'Riwayat Barang', History],
   ['/laporan', 'Laporan', BarChart3, ['pemilik', 'admin']],
   ['/pengaturan', 'Pengaturan', Settings, ['pemilik']],
 ];
@@ -92,6 +94,7 @@ function App() {
           <Route path="nota/:id/ubah" element={office(<NotaForm />)} />
           <Route path="stok" element={office(<Stok />)} />
           <Route path="barang-masuk" element={office(<BarangMasuk />)} />
+          <Route path="riwayat" element={office(<Riwayat />)} />
           <Route path="laporan" element={office(<Laporan />, ['pemilik', 'admin'])} />
           <Route path="pengaturan" element={office(<Pengaturan />, ['pemilik'])} />
           <Route path="*" element={<Navigate to="/" replace />} />

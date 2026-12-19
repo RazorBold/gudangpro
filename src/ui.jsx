@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useId, useRef, useState } from 'react';
-import { AlertTriangle, Ban, CheckCircle2, ClipboardCheck, MapPin, Package, PackageCheck, RotateCcw, Truck, XCircle } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, MapPin, Package, PackageCheck, RotateCcw, Truck, XCircle } from 'lucide-react';
 
 export const STATUS = {
   menunggu_muat: ['Menunggu muat', 'amber', Package],
@@ -53,6 +53,22 @@ export function PageHead({ title, sub, children }) {
       <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
       {children && <div className="page-actions">{children}</div>}
     </header>
+  );
+}
+
+export function Pager({ page, size, total, unit, onPage }) {
+  const akhir = Math.max(1, Math.ceil(total / size));
+  return (
+    <nav className="pager" aria-label="Halaman">
+      <span>{Math.min((page - 1) * size + 1, total)}–{Math.min(page * size, total)} dari {total.toLocaleString('id-ID')} {unit}</span>
+      {akhir > 1 && (
+        <div>
+          <button type="button" className="icon-btn" aria-label="Halaman sebelumnya" disabled={page <= 1} onClick={() => onPage(page - 1)}><ChevronLeft /></button>
+          <span>{page} / {akhir.toLocaleString('id-ID')}</span>
+          <button type="button" className="icon-btn" aria-label="Halaman berikutnya" disabled={page >= akhir} onClick={() => onPage(page + 1)}><ChevronRight /></button>
+        </div>
+      )}
+    </nav>
   );
 }
 

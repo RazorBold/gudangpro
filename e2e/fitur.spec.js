@@ -33,13 +33,13 @@ test.describe('1. Login dan akun', () => {
 });
 
 test.describe('2. Batasan akun', () => {
-  const MENU = { 'Pak Budi': ['Dashboard', 'Nota & Pengiriman', 'Stok Barang', 'Barang Masuk', 'Laporan', 'Pengaturan'], Sari: ['Dashboard', 'Nota & Pengiriman', 'Stok Barang', 'Barang Masuk', 'Laporan'], Hendra: ['Dashboard', 'Nota & Pengiriman', 'Stok Barang', 'Barang Masuk'], Andi: ['Tugas Saya'] };
+  const MENU = { 'Pak Budi': ['Dashboard', 'Nota & Pengiriman', 'Stok Barang', 'Barang Masuk', 'Riwayat Barang', 'Laporan', 'Pengaturan'], Sari: ['Dashboard', 'Nota & Pengiriman', 'Stok Barang', 'Barang Masuk', 'Riwayat Barang', 'Laporan'], Hendra: ['Dashboard', 'Nota & Pengiriman', 'Stok Barang', 'Barang Masuk', 'Riwayat Barang'], Andi: ['Tugas Saya'] };
   for (const [nama, menu] of Object.entries(MENU)) test(`2.1 menu ${nama}`, async ({ buka }) => {
     const p = await buka(nama); await expect(p.locator('.side nav a')).toHaveText(menu);
   });
   test('2.2 halaman terlarang dialihkan walau alamatnya diketik', async ({ buka }) => {
     const s = await buka('Andi');
-    for (const u of ['/nota', '/nota/baru', '/stok', '/laporan', '/pengaturan']) { await s.goto(u); await expect(s.getByRole('heading', { name: 'Tugas saya' })).toBeVisible(); }
+    for (const u of ['/nota', '/nota/baru', '/stok', '/riwayat', '/laporan', '/pengaturan']) { await s.goto(u); await expect(s.getByRole('heading', { name: 'Tugas saya' })).toBeVisible(); }
     const h = await buka('Hendra'); await h.goto('/laporan'); await expect(h.getByRole('heading', { name: 'Dashboard Operasional' })).toBeVisible();
   });
   test('2.3 supir tidak bisa membuka nota supir lain', async ({ buka }) => {
@@ -278,15 +278,16 @@ test('11.2 cari barang: terlihat kapan keluar masuk, siapa pembelinya, dan stok 
   await api(a, '/items', { code: kode, name: nama, category: 'Semen', unit: 'sak', stock: 10 });
   await api(a, '/barang-masuk', { supplier: `Supplier ${kode}`, items: [{ item_id: (await barang(a, kode)).id, qty: 20 }] });
   const id = await buatNota(a, [[kode, 6]], { customer: pembeli }), k = await buka('Hendra', HP), s = await buka('Andi', HP);
-  const p = await buka('Pak Budi'); await p.goto('/laporan'); await p.getByPlaceholder('Cari barang, pembeli').fill(nama);
+  const p = await buka('Pak Budi'); await p.getByRole('link', { name: 'Riwayat Barang' }).click(); await p.getByPlaceholder('Barang, pembeli').fill(nama);
   const baris = p.locator('.riwayat-barang tbody tr'); await expect(baris).toHaveCount(2); await expect(baris.first()).toContainText(`Supplier ${kode}`);
   await muat(k, id); await berangkat(s, id);
   await expect(baris).toHaveCount(3, { timeout: 12000 }); // muncul sendiri tanpa memuat ulang
   await expect(baris.first()).toContainText('−6 sak'); await expect(baris.first()).toContainText(pembeli); expect((await barang(a, kode)).stock).toBe(24);
-  await p.getByPlaceholder('Cari barang, pembeli').fill(pembeli); await expect(baris).toHaveCount(1);
+  await p.getByPlaceholder('Barang, pembeli').fill(`${kode} sem`); await expect(baris).toHaveCount(3); const jenis = (n) => p.locator('.tabs').getByRole('button', { name: n }).click(); await jenis('Masuk'); await expect(baris).toHaveCount(1); await jenis('Keluar'); await expect(baris).toHaveCount(1);
   await p.setViewportSize({ width: 320, height: 700 }); expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await baris.getByRole('link').click(); await expect(p.locator('.page-head')).toBeVisible(); await expect(p).toHaveURL(new RegExp(`/nota/${id}$`));
   await k.goto('/stok'); await k.getByPlaceholder('Cari nama, kode').fill(kode); await tekan(k, 'Rincian'); await expect(k.locator('.mutasi')).toContainText(pembeli);
+  await k.getByRole('link', { name: 'Lihat semua riwayat' }).click(); await expect(k.locator('.riwayat-barang tbody tr')).toHaveCount(3);
 });
 
 test.describe('12. Pengaturan', () => {
@@ -297,11 +298,12 @@ test.describe('12. Pengaturan', () => {
     const p = await buka(null, BIASA), u = `tes${Date.now().toString(36)}`; await login(p, 'budi', process.env.E2E_PASSWORD); await p.getByRole('link', { name: 'Pengaturan' }).click();
     await p.getByLabel('Nama', { exact: true }).fill(`Tes ${u}`); await p.getByLabel('Username').fill(u); await p.getByLabel('Password').fill('rahasia-123'); await p.getByLabel('Kepala gudang').check(); await p.getByLabel('Supir', { exact: true }).check(); await tekan(p, 'Tambah akun');
     const baris = p.locator('.daftar li').filter({ hasText: u }); await expect(baris).toContainText('Kepala gudang dan Supir');
-    const q = await buka(null, BIASA); await login(q, u, 'rahasia-123'); await expect(q.locator('.side nav a')).toHaveText(['Dashboard', 'Nota & Pengiriman', 'Stok Barang', 'Barang Masuk', 'Tugas Saya']); await q.getByRole('link', { name: 'Tugas Saya' }).click(); await expect(q.getByText('Tidak ada tugas')).toBeVisible();
+    const q = await buka(null, BIASA); await login(q, u, 'rahasia-123'); await expect(q.locator('.side nav a')).toHaveText(['Dashboard', 'Nota & Pengiriman', 'Stok Barang', 'Barang Masuk', 'Riwayat Barang', 'Tugas Saya']); await q.getByRole('link', { name: 'Tugas Saya' }).click(); await expect(q.getByText('Tidak ada tugas')).toBeVisible();
     await baris.getByRole('button', { name: 'Nonaktifkan' }).click(); await expect(baris).toContainText('nonaktif'); await q.reload(); await login(q, u, 'rahasia-123'); await expect(q.getByRole('alert')).toContainText('salah');
   });
   test('12.3 tambah mobil, plat ganda, nonaktif tidak bisa dipilih', async ({ buka }) => {
     const p = await buka(null, BIASA), plat = `T ${Date.now() % 10000} ES`; await login(p, 'budi', process.env.E2E_PASSWORD); await p.getByRole('link', { name: 'Pengaturan' }).click();
+    await p.getByRole('button', { name: /^Mobil/ }).click();
     for (const ulang of [false, true]) { await p.getByLabel('Nama mobil').fill('Truk Tes'); await p.getByLabel('Plat nomor').fill(plat.toLowerCase()); await tekan(p, 'Tambah mobil'); if (ulang) await expect(p.locator('.note.red')).toContainText('sudah terdaftar'); else await expect(p.locator('.daftar').last()).toContainText(plat); }
     await p.locator('.daftar li').filter({ hasText: plat }).getByRole('button').click(); await expect(p.locator('.daftar li').filter({ hasText: plat })).toContainText('Nonaktif'); expect((await api(p, '/ref')).body.vehicles.some((v) => v.plate === plat)).toBe(false);
   });
@@ -312,9 +314,9 @@ test.describe('13. Tampilan HP', () => {
     const p = await buka('Pak Budi', HP); await tekan(p, 'Buka menu'); await p.getByRole('link', { name: 'Laporan' }).click(); await expect(p.getByRole('heading', { name: 'Laporan' })).toBeVisible(); await expect(p.locator('.side nav')).toBeHidden();
     await tekan(p, 'Buka menu'); await p.keyboard.press('Escape'); await expect(p.locator('.side nav')).toBeHidden();
   });
-  for (const lebar of [320, 390, 820]) test(`13.2 tidak ada halaman yang melebar di ${lebar}px`, async ({ buka }) => {
-    const p = await buka('Pak Budi', { viewport: { width: lebar, height: 800 } }), id = (await api(p, '/notas?q=INV-0248')).body.rows[0].id, lebih = [];
-    for (const u of ['/', '/nota', '/nota/baru', `/nota/${id}`, '/stok', '/barang-masuk', '/laporan', '/pengaturan']) {
+  for (const lebar of [320, 390, 800, 860, 960, 1024, 1180]) test(`13.2 tidak ada halaman yang melebar di ${lebar}px`, async ({ buka }) => {
+    const p = await buka('Pak Budi', { viewport: { width: lebar, height: 800 } }), id = (await api(p, '/notas?q=INV-0248')).body.rows[0].id, lebih = []; await buatNota(p, [['PKU-5', 1]], { customer: 'PT Pembangunan-Perumahan-Sejahtera Abadi' });
+    for (const u of ['/', '/nota', '/nota/baru', `/nota/${id}`, '/stok', '/barang-masuk', '/riwayat', '/laporan', '/pengaturan']) {
       await p.goto(u); await expect(p.locator('.page-head h1')).toBeVisible(); await expect(p.locator('.skeleton')).toHaveCount(0);
       const x = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); if (x > 0) lebih.push(`${u} +${x}px`);
     }

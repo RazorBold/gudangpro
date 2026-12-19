@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS notas (
 );
 CREATE INDEX IF NOT EXISTS notas_status ON notas(status);
 CREATE INDEX IF NOT EXISTS notas_driver ON notas(driver_id);
+CREATE INDEX IF NOT EXISTS notas_tanggal ON notas(nota_date DESC, id DESC);
+CREATE INDEX IF NOT EXISTS notas_diperbarui ON notas(updated_at DESC);
 -- Jumlah tiap tahap disimpan terpisah supaya terlihat di mana selisih terjadi.
 CREATE TABLE IF NOT EXISTS nota_items (
   id serial PRIMARY KEY,
@@ -91,3 +93,4 @@ CREATE TABLE IF NOT EXISTS stock_moves (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS stock_moves_item ON stock_moves(item_id);
+CREATE INDEX IF NOT EXISTS stock_moves_waktu ON stock_moves(created_at DESC, id DESC);

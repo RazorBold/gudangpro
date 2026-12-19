@@ -27,7 +27,7 @@ function FormAkun({ onSaved }) {
 
 export default function Pengaturan() {
   const me = useUser(), toast = useToast(), { data: mode } = useApi('/mode'), u = useApi('/users'), v = useApi('/vehicles');
-  const [mobil, setMobil] = useState({ name: '', plate: '' }), [err, setErr] = useState(null), buka = mode && !mode.demo;
+  const [mobil, setMobil] = useState({ name: '', plate: '' }), [err, setErr] = useState(null), buka = mode && !mode.demo, [tab, setTab] = useState('akun');
   const ubah = async (url, body, muat) => { try { await api(url, { method: 'PATCH', body }); muat(); } catch (x) { toast(x.message, 'err'); } };
   const tambahMobil = async (e) => {
     e.preventDefault(); setErr(null);
@@ -37,7 +37,10 @@ export default function Pengaturan() {
     <>
       <PageHead title="Pengaturan" sub="Atur siapa yang bisa masuk dan mobil yang dipakai mengantar." />
       {mode?.demo && <p className="note amber">Mode demo: akun dan mobil hanya bisa dilihat supaya akun contoh tidak berubah.</p>}
-      <section className="panel">
+      <div className="tabs" role="group" aria-label="Pilih pengaturan">
+        {[['akun', 'Akun', u.data], ['mobil', 'Mobil', v.data]].map(([k, t, d]) => <button type="button" key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{t}{d && ` (${d.filter((x) => x.active).length})`}</button>)}
+      </div>
+      {tab === 'akun' && <section className="panel">
         <h2>Akun</h2>
         {u.error && <ErrorNote error={u.error} retry={u.reload} />}
         {!u.data ? !u.error && <Loading /> : (
@@ -47,8 +50,8 @@ export default function Pengaturan() {
           ))}</ul>
         )}
         {buka && <FormAkun onSaved={u.reload} />}
-      </section>
-      <section className="panel">
+      </section>}
+      {tab === 'mobil' && <section className="panel">
         <h2>Mobil</h2>
         {v.error && <ErrorNote error={v.error} retry={v.reload} />}
         {!v.data ? !v.error && <Loading rows={3} /> : (
@@ -68,7 +71,7 @@ export default function Pengaturan() {
             <div className="form-actions"><button className="btn">Tambah mobil</button></div>
           </form>
         )}
-      </section>
+      </section>}
     </>
   );
 }

@@ -133,12 +133,14 @@ export function createApp(db, { demo = process.env.DEMO_MODE === 'true', secure 
     res.json({ stages, total: Object.values(stages).reduce((a, b) => a + b, 0), attention: attention.rows, low: low.rows, drivers: [...by.values()], latest: latest.rows });
   });
 
+  const pageOf = (q) => Math.min(100000, Math.max(1, parseInt(q.page, 10) || 1));
   function notaFilter(req) {
     const w = [], p = [], q = req.query;
     const add = (sql, v) => { p.push(v); w.push(sql.replaceAll('?', `$${p.length}`)); };
     if (!isOffice(req.user)) add('n.driver_id=?', req.user.id);
     if (q.q) add(`(n.no ILIKE ? OR n.customer ILIKE ?)`, `%${String(q.q).slice(0, 80).replace(/[\\%_]/g, '\\$&')}%`);
-    if (q.status) add('n.status = ANY(?::text[])', Object.hasOwn(GROUPS, q.status) ? GROUPS[q.status] : [String(q.status)]);
+    if (q.status === 'aktif') w.push(`n.status IN ${AKTIF}`);
+    else if (q.status) add('n.status = ANY(?::text[])', Object.hasOwn(GROUPS, q.status) ? GROUPS[q.status] : [String(q.status)]);
     if (q.supir) add('n.driver_id=?', intId(q.supir));
     for (const [k, op] of [['dari', '>='], ['sampai', '<=']]) {
       if (!q[k]) continue;
@@ -149,8 +151,7 @@ export function createApp(db, { demo = process.env.DEMO_MODE === 'true', secure 
     return { where: w.length ? `WHERE ${w.join(' AND ')}` : '', p };
   }
   api.get('/notas', async (req, res) => {
-    const { where, p } = notaFilter(req), size = 10;
-    const page = Math.min(100000, Math.max(1, parseInt(req.query.page, 10) || 1));
+    const { where, p } = notaFilter(req), size = req.query.status === 'aktif' ? 50 : 10, page = pageOf(req.query); // tugas supir tidak boleh terpotong
     const [rows, total] = await Promise.all([
       db.query(`SELECT ${NOTA_COLS} ${NOTA_FROM} ${where} ORDER BY n.nota_date DESC, n.id DESC LIMIT ${size} OFFSET ${(page - 1) * size}`, p),
       db.query(`SELECT count(*)::int AS c FROM notas n ${where}`, p),
@@ -255,7 +256,7 @@ export function createApp(db, { demo = process.env.DEMO_MODE === 'true', secure 
   api.get('/items/:id/mutasi', office, async (req, res) => res.json((await db.query(
     `SELECT m.id, m.qty::float8 AS qty, m.kind, m.note, m.created_at, m.nota_id, n.customer, u.name AS by
      FROM stock_moves m LEFT JOIN users u ON u.id=m.user_id LEFT JOIN notas n ON n.id=m.nota_id
-     WHERE m.item_id=$1 ORDER BY m.id DESC LIMIT 30`, [intId(req.params.id)])).rows));
+     WHERE m.item_id=$1 ORDER BY m.id DESC LIMIT 5`, [intId(req.params.id)])).rows));
   api.post('/items/:id/koreksi', allow('pemilik'), async (req, res) => {
     const id = intId(req.params.id), fisik = num(req.body?.stock, 'Jumlah fisik'), note = str(req.body?.note, 'Alasan');
     await db.tx(async (tx) => {
@@ -266,7 +267,7 @@ export function createApp(db, { demo = process.env.DEMO_MODE === 'true', secure 
   });
   api.get('/barang-masuk', office, async (_q, res) => res.json((await db.query(
     `SELECT m.id, i.name, i.unit, m.qty::float8 AS qty, m.note, m.created_at, u.name AS by FROM stock_moves m JOIN items i ON i.id=m.item_id LEFT JOIN users u ON u.id=m.user_id
-     WHERE m.kind='masuk' ORDER BY m.id DESC LIMIT 30`)).rows));
+     WHERE m.kind='masuk' ORDER BY m.id DESC LIMIT 8`)).rows));
   api.post('/barang-masuk', office, async (req, res) => {
     const supplier = str(req.body?.supplier, 'Supplier'), items = Array.isArray(req.body?.items) ? req.body.items.slice(0, 100) : [];
     if (!items.length) bad('Tambahkan minimal 1 barang');
@@ -275,33 +276,49 @@ export function createApp(db, { demo = process.env.DEMO_MODE === 'true', secure 
     res.status(201).json({ ok: true });
   });
 
+  api.get('/riwayat', office, async (req, res) => {
+    const q = req.query, w = [], p = [], size = 20, page = pageOf(q);
+    const add = (sql, v) => { p.push(v); w.push(sql.replace('?', `$${p.length}`)); };
+    // Setiap kata harus cocok, jadi "semen makmur" menemukan semen yang dibeli CV Makmur.
+    for (const kata of str(q.q, 'Pencarian', { required: false }).toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8)) {
+      add("position(?::text IN lower(concat_ws(' ', i.name, i.code, i.category, n.customer, m.note))) > 0", kata);
+    }
+    if (q.jenis) add('m.kind = ?', String(q.jenis));
+    for (const [k, op, geser] of [['dari', '>=', 0], ['sampai', '<', 1]]) {
+      if (!q[k]) continue;
+      if (!isDate(q[k])) bad('Tanggal tidak valid');
+      add(`m.created_at ${op} (?::date + ${geser})::timestamp AT TIME ZONE 'Asia/Jakarta'`, q[k]);
+    }
+    const from = `FROM stock_moves m JOIN items i ON i.id=m.item_id LEFT JOIN notas n ON n.id=m.nota_id ${w.length ? `WHERE ${w.join(' AND ')}` : ''}`;
+    const [rows, total] = await Promise.all([
+      db.query(`SELECT m.id, m.created_at, m.qty::float8 AS qty, m.kind, m.note, m.nota_id, n.customer, i.name, i.unit ${from}
+        ORDER BY m.created_at DESC, m.id DESC LIMIT ${size} OFFSET ${(page - 1) * size}`, p),
+      db.query(`SELECT count(*)::int AS c ${from}`, p),
+    ]);
+    res.json({ rows: rows.rows, total: total.rows[0].c, page, size });
+  });
+
   const reportRange = (q) => {
     if (!isDate(q.dari) || !isDate(q.sampai)) bad('Pilih rentang tanggal');
     return [q.dari, q.sampai];
   };
   api.get('/laporan', allow('pemilik', 'admin'), async (req, res) => {
     const p = reportRange(req.query);
+    // Rentang lebih dari sebulan diringkas per bulan supaya grafiknya tetap pendek.
+    const tgl = Date.parse(p[1]) - Date.parse(p[0]) > 31 * 864e5 ? `to_char(nota_date,'YYYY-MM')` : 'nota_date::text';
     const [days, drivers, goods] = await Promise.all([
-      db.query(`SELECT nota_date::text AS tgl, count(*) FILTER (WHERE status='selesai')::int AS selesai, count(*) FILTER (WHERE status='selisih')::int AS selisih,
+      db.query(`SELECT ${tgl} AS tgl, count(*) FILTER (WHERE status='selesai')::int AS selesai, count(*) FILTER (WHERE status='selisih')::int AS selisih,
         count(*) FILTER (WHERE status IN ('gagal','kembali'))::int AS gagal, count(*) FILTER (WHERE status IN ${AKTIF})::int AS proses
-        FROM notas WHERE nota_date BETWEEN $1::date AND $2::date AND status<>'batal' GROUP BY nota_date ORDER BY nota_date DESC`, p),
+        FROM notas WHERE nota_date BETWEEN $1::date AND $2::date AND status<>'batal' GROUP BY 1 ORDER BY 1 DESC`, p),
       db.query(`SELECT d.name, count(*)::int AS total, count(*) FILTER (WHERE n.status='selesai')::int AS selesai, count(*) FILTER (WHERE n.status='selisih')::int AS selisih,
         count(*) FILTER (WHERE n.status IN ('gagal','kembali'))::int AS gagal
         FROM notas n JOIN users d ON d.id=n.driver_id WHERE nota_date BETWEEN $1::date AND $2::date AND n.status<>'batal' GROUP BY d.id, d.name ORDER BY total DESC`, p),
-      db.query(`SELECT i.name, i.unit, COALESCE(-sum(m.qty) FILTER (WHERE m.kind='keluar'),0)::float8 AS keluar, COALESCE(sum(m.qty) FILTER (WHERE m.kind='masuk'),0)::float8 AS masuk,
+      db.query(`SELECT i.id, i.name, i.unit, COALESCE(-sum(m.qty) FILTER (WHERE m.kind='keluar'),0)::float8 AS keluar, COALESCE(sum(m.qty) FILTER (WHERE m.kind='masuk'),0)::float8 AS masuk,
         COALESCE(sum(m.qty) FILTER (WHERE m.kind='kembali'),0)::float8 AS kembali
         FROM stock_moves m JOIN items i ON i.id=m.item_id WHERE (m.created_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $1::date AND $2::date AND m.kind IN ('keluar','masuk','kembali')
-        GROUP BY i.id, i.name, i.unit ORDER BY i.name`, p),
+        GROUP BY i.id, i.name, i.unit ORDER BY count(*) DESC, i.name`, p),
     ]);
     res.json({ days: days.rows, drivers: drivers.rows, goods: goods.rows });
-  });
-  api.get('/laporan/mutasi', allow('pemilik', 'admin'), async (req, res) => {
-    const { rows } = await db.query(`SELECT m.id, m.created_at, m.qty::float8 AS qty, m.kind, m.note, m.nota_id, n.customer, i.name, i.unit, u.name AS by
-      FROM stock_moves m JOIN items i ON i.id=m.item_id LEFT JOIN notas n ON n.id=m.nota_id LEFT JOIN users u ON u.id=m.user_id
-      WHERE (m.created_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $1::date AND $2::date
-        AND position(lower($3::text) IN lower(concat_ws(' ', i.name, i.code, i.category, n.customer, m.note))) > 0
-      ORDER BY m.created_at DESC, m.id DESC LIMIT 201`, [...reportRange(req.query), str(req.query.q, 'Pencarian', { required: false })]);
-    res.json({ rows: rows.slice(0, 200), more: rows.length > 200 });
   });
   api.get('/laporan.csv', allow('pemilik', 'admin'), async (req, res) => {
     const { rows } = await db.query(`SELECT n.no, n.nota_date::text AS tgl, n.customer, n.kind, d.name AS supir, v.plate, n.status, i.name AS barang, i.unit,

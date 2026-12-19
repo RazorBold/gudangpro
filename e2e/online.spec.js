@@ -3,7 +3,7 @@ import { HP, api, expect, test } from './bantu.js';
 
 test.setTimeout(120_000); // server gratis bisa perlu waktu untuk bangun
 
-for (const [nama, halaman] of [['Pak Budi', ['/', '/nota', '/nota/baru', '/stok', '/barang-masuk', '/laporan', '/pengaturan']], ['Sari', ['/', '/nota', '/stok', '/laporan']], ['Hendra', ['/', '/nota', '/stok', '/barang-masuk']], ['Andi', ['/']], ['Rudi', ['/']], ['Joko', ['/']]]) {
+for (const [nama, halaman] of [['Pak Budi', ['/', '/nota', '/nota/baru', '/stok', '/barang-masuk', '/riwayat', '/laporan', '/pengaturan']], ['Sari', ['/', '/nota', '/stok', '/riwayat', '/laporan']], ['Hendra', ['/', '/nota', '/stok', '/barang-masuk', '/riwayat']], ['Andi', ['/']], ['Rudi', ['/']], ['Joko', ['/']]]) {
   test(`online: ${nama} membuka semua halamannya di HP`, async ({ buka }) => {
     const p = await buka(nama, HP);
     for (const u of halaman) { await p.goto(u); await expect(p.locator('.page-head h1')).toBeVisible(); await expect(p.locator('.skeleton')).toHaveCount(0); await expect(p.locator('.note.red')).toHaveCount(0); }

@@ -121,7 +121,7 @@ test('nomor nota ganda ditolak, dashboard cocok dengan daftar', async () => {
 
 test('riwayat barang menampilkan pembeli dan supplier, dan jumlahnya sama dengan stok', async () => {
   const nota = await buat(4, { customer: 'Bu Zubaidah 100%' }), hari = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
-  const cari = async (q, u = 'budi', r = `dari=${hari}&sampai=${hari}`) => call(u, 'GET', `/laporan/mutasi?${r}&q=${encodeURIComponent(q)}`);
+  const cari = async (q, u = 'budi', r = `dari=${hari}&sampai=${hari}`) => call(u, 'GET', `/riwayat?${r}&q=${encodeURIComponent(q)}`);
   assert.equal((await cari('bu zubaidah')).body.rows.length, 0); // belum berangkat, belum keluar
   await aksi('hendra', nota, 'muat'); await aksi('andi', nota, 'cek');
   const [keluar] = (await cari('zubaidah 100%')).body.rows;
@@ -131,8 +131,24 @@ test('riwayat barang menampilkan pembeli dan supplier, dan jumlahnya sama dengan
   assert.deepEqual([masuk.qty, masuk.customer, masuk.note], [7, null, 'PT Uji Pasok']);
   assert.equal((await cari('%')).body.rows.every((m) => m.customer?.includes('%')), true);
   assert.equal((await cari('zubaidah', 'budi', 'dari=2020-01-01&sampai=2020-01-02')).body.rows.length, 0);
-  assert.equal((await cari('', 'hendra')).status, 403);
+  assert.equal((await cari('', 'hendra')).status, 200); assert.equal((await cari('', 'andi')).status, 403);
+  assert.equal((await cari('semen zubaidah')).body.total, 1); // semua kata harus cocok
+  assert.equal((await cari('', 'budi', 'jenis=masuk')).body.rows.every((m) => m.kind === 'masuk'), true);
+  assert.equal((await cari('', 'budi', 'dari=kemarin')).status, 400);
   assert.equal((await call('hendra', 'GET', '/items/1/mutasi')).body.find((m) => m.nota_id === nota.id).customer, 'Bu Zubaidah 100%');
   const total = (await db.query('SELECT sum(qty)::float8 s FROM stock_moves WHERE item_id=1')).rows[0].s;
   assert.equal(total, await stock(1));
+});
+
+test('data banyak: halaman tidak terpotong atau dobel, tugas supir tampil semua', async () => {
+  const semua = [], a = (await call('budi', 'GET', '/riwayat')).body;
+  for (let h = 1; h <= Math.ceil(a.total / a.size); h++) semua.push(...(await call('budi', 'GET', `/riwayat?page=${h}`)).body.rows.map((m) => m.id));
+  assert.equal(semua.length, a.total); assert.equal(new Set(semua).size, a.total); assert.ok(a.total > a.size);
+  const andi = (await call('andi', 'GET', '/me')).body.id;
+  for (let i = 0; i < 12; i++) await buat(1, { driver_id: andi });
+  const t = (await call('andi', 'GET', '/notas?supir=' + andi + '&status=aktif')).body;
+  assert.ok(t.total >= 12); assert.equal(t.rows.length, t.total);
+  const bulanan = (await call('budi', 'GET', '/laporan?dari=2026-01-01&sampai=2026-12-31')).body.days, harian = (await call('budi', 'GET', '/laporan?dari=2026-12-01&sampai=2026-12-31')).body.days;
+  const jumlah = (l) => l.reduce((x, d) => x + d.selesai + d.selisih + d.gagal + d.proses, 0);
+  assert.match(bulanan[0].tgl, /^\d{4}-\d{2}$/); assert.match(harian[0].tgl, /^\d{4}-\d{2}-\d{2}$/); assert.ok(jumlah(bulanan) >= jumlah(harian));
 });
