@@ -11,12 +11,13 @@ export default function NotaList() {
   const [sp, setSp] = useSearchParams(), [q, setQ] = useState(sp.get('q') ?? '');
   const { data: ref } = useApi('/ref');
   const { data, error, stale, reload } = useApi(`/notas?${sp}`, 8000);
-  const set = (patch) => setSp((prev) => {
-    const n = new URLSearchParams(prev);
+  // Baca dari alamat terbaru, bukan dari render terakhir: pencarian yang tertunda tidak boleh menimpa saringan baru.
+  const set = (patch) => {
+    const n = new URLSearchParams(window.location.search);
     if (!('page' in patch)) n.delete('page');
     for (const [k, v] of Object.entries(patch)) if (v) n.set(k, v); else n.delete(k);
-    return n;
-  }, { replace: true });
+    setSp(n, { replace: true });
+  };
   useEffect(() => {
     if (q === (sp.get('q') ?? '')) return undefined;
     const t = setTimeout(() => set({ q }), 300);

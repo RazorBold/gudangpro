@@ -113,8 +113,9 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; flex: none;
 .beda { font-weight: 700; }
 @media (max-width: 799px) {
   .table:not(.jumlah), .table:not(.jumlah) tbody { display: block; } .table:not(.jumlah) thead { display: none; }
-  .table:not(.jumlah) tr { display: grid; grid-template-columns: 1fr auto; gap: 5px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: center; }
+  .table:not(.jumlah) tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: center; }
   .table:not(.jumlah) tr:last-child { border-bottom: 0; }
+  .nota-link { white-space: normal; overflow-wrap: anywhere; }
   .table:not(.jumlah) td { display: block; padding: 0; border: 0; text-align: left; }
   .table:not(.jumlah) td[data-label] { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 16px; font-size: .9375rem; } .table:not(.jumlah) td[data-label]::before { content: attr(data-label); color: var(--ink-2); font-weight: 400; }
   .table:not(.jumlah) .main-cell { grid-column: 1 / -1; } .table:not(.jumlah) .row-open { display: block; }
@@ -145,6 +146,7 @@ i.muat { background: var(--amber-m); } i.cek { background: #c98a1b; } i.jalan { 
 .halte, .jalur { display: grid; grid-template-columns: 82px 1fr; gap: 4px 18px; align-items: center; }
 .halte > div { display: flex; justify-content: space-between; font-size: .8125rem; color: var(--ink-2); margin-inline: 0; }
 .halte > div span { width: 56px; text-align: center; white-space: nowrap; }
+@media (max-width: 379px) { .halte > div { min-width: 0; } .halte > div span { flex: 1; width: auto; white-space: normal; line-height: 1.2; } }
 .jalur { text-decoration: none; color: inherit; padding: 12px 8px; margin-inline: -8px; border-radius: 8px; } .jalur:hover { background: #f5f7fa; }
 .jalur-nama strong, .jalur-nama span, .jalur-info span { display: block; } .jalur-nama span { font-size: .8125rem; color: var(--ink-2); font-stretch: 90%; white-space: nowrap; }
 .jalur-info { grid-column: 2; display: flex; justify-content: space-between; font-size: .875rem; color: var(--ink-2); } .jalur-info span:first-child { color: var(--green); font-weight: 650; }

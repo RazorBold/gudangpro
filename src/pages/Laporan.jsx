@@ -1,9 +1,40 @@
-import { useState } from 'react';
-import { Download } from 'lucide-react';
-import { angka, hariIni, tanggal, useApi } from '../api.js';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Download, Search } from 'lucide-react';
+import { angka, hariIni, JENIS, tanggal, useApi, waktu } from '../api.js';
 import { Empty, ErrorNote, Loading, PageHead } from '../ui.jsx';
 
 const SERI = [['selesai', 'Selesai'], ['selisih', 'Ada selisih'], ['gagal', 'Gagal antar'], ['proses', 'Masih berjalan']];
+
+function Riwayat({ rentang }) {
+  const [ketik, setKetik] = useState(''), [q, setQ] = useState('');
+  useEffect(() => { const t = setTimeout(() => setQ(ketik.trim()), 300); return () => clearTimeout(t); }, [ketik]);
+  const { data, error, stale, reload } = useApi(`/laporan/mutasi${rentang}&q=${encodeURIComponent(q)}`, 8000);
+  return (
+    <section className="panel riwayat-barang">
+      <h2>Riwayat keluar masuk barang</h2>
+      <div className="filters"><label className="search"><Search size={18} aria-hidden="true" /><span className="sr">Cari riwayat</span><input type="search" maxLength={200} placeholder="Cari barang, pembeli, atau supplier" value={ketik} onChange={(e) => setKetik(e.target.value)} /></label></div>
+      {error && <ErrorNote error={error} retry={reload} />}
+      {!data ? !error && <Loading rows={6} /> : !data.rows.length ? <Empty title="Tidak ada barang keluar masuk yang cocok">Ubah kata pencarian atau rentang tanggal.</Empty> : (
+        <div className={stale ? 'is-stale' : ''}>
+          <table className="table">
+            <thead><tr><th>Barang</th><th>Waktu</th><th className="r">Jumlah</th><th>Pembeli atau supplier</th><th>Keterangan</th></tr></thead>
+            <tbody>{data.rows.map((m) => (
+              <tr key={m.id}>
+                <td className="main-cell"><strong>{m.name}</strong></td>
+                <td data-label="Waktu">{waktu(m.created_at)}</td>
+                <td className={`r tebal ${m.qty < 0 ? 't-red' : 't-green'}`} data-label="Jumlah">{m.qty > 0 ? '+' : '−'}{angka(Math.abs(m.qty))} {m.unit}</td>
+                <td data-label="Pembeli atau supplier">{m.customer ?? (m.kind === 'masuk' ? m.note : '–')}</td>
+                <td data-label="Keterangan"><span>{JENIS[m.kind]}{m.nota_id ? <> <Link to={`/nota/${m.nota_id}`}>{m.note}</Link></> : m.kind === 'koreksi' && `, ${m.note}`}</span></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {data.more && <p className="muted">Hanya 200 catatan terbaru yang tampil. Persempit tanggal atau pencarian untuk melihat yang lain.</p>}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function Laporan() {
   const [r, setR] = useState({ dari: hariIni(6), sampai: hariIni() });
@@ -46,6 +77,7 @@ export default function Laporan() {
           </div>
         </div>
       )}
+      <Riwayat rentang={url} />
     </>
   );
 }

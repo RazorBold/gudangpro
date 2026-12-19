@@ -118,3 +118,21 @@ test('nomor nota ganda ditolak, dashboard cocok dengan daftar', async () => {
   assert.equal((await call('budi', 'GET', '/laporan.csv?dari=2026-01-01&sampai=2027-12-31')).status, 200);
   assert.equal((await call('budi', 'GET', '/items')).status, 200);
 });
+
+test('riwayat barang menampilkan pembeli dan supplier, dan jumlahnya sama dengan stok', async () => {
+  const nota = await buat(4, { customer: 'Bu Zubaidah 100%' }), hari = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  const cari = async (q, u = 'budi', r = `dari=${hari}&sampai=${hari}`) => call(u, 'GET', `/laporan/mutasi?${r}&q=${encodeURIComponent(q)}`);
+  assert.equal((await cari('bu zubaidah')).body.rows.length, 0); // belum berangkat, belum keluar
+  await aksi('hendra', nota, 'muat'); await aksi('andi', nota, 'cek');
+  const [keluar] = (await cari('zubaidah 100%')).body.rows;
+  assert.deepEqual([keluar.customer, keluar.qty, keluar.nota_id, keluar.kind], ['Bu Zubaidah 100%', -4, nota.id, 'keluar']);
+  await call('sari', 'POST', '/barang-masuk', { supplier: 'PT Uji Pasok', items: [{ item_id: 1, qty: 7 }] });
+  const [masuk] = (await cari('uji pasok')).body.rows;
+  assert.deepEqual([masuk.qty, masuk.customer, masuk.note], [7, null, 'PT Uji Pasok']);
+  assert.equal((await cari('%')).body.rows.every((m) => m.customer?.includes('%')), true);
+  assert.equal((await cari('zubaidah', 'budi', 'dari=2020-01-01&sampai=2020-01-02')).body.rows.length, 0);
+  assert.equal((await cari('', 'hendra')).status, 403);
+  assert.equal((await call('hendra', 'GET', '/items/1/mutasi')).body.find((m) => m.nota_id === nota.id).customer, 'Bu Zubaidah 100%');
+  const total = (await db.query('SELECT sum(qty)::float8 s FROM stock_moves WHERE item_id=1')).rows[0].s;
+  assert.equal(total, await stock(1));
+});

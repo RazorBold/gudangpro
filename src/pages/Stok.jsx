@@ -1,12 +1,11 @@
 import { Fragment, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
-import { angka, api, bacaAngka, useApi, waktu } from '../api.js';
+import { angka, api, bacaAngka, JENIS, useApi, waktu } from '../api.js';
 import { Empty, ErrorNote, Field, Loading, PageHead, useToast } from '../ui.jsx';
 import { useUser } from '../user.js';
 import { BarisBarang, bacaBaris, barisBaru } from './BarisBarang.jsx';
 
-const JENIS = { awal: 'Stok awal', masuk: 'Barang masuk', keluar: 'Keluar untuk nota', kembali: 'Kembali dari nota', koreksi: 'Koreksi stok' };
 const KATEGORI = ['Semen', 'Besi', 'Bata', 'Pasir', 'Cat', 'Pipa', 'Keramik', 'Kayu', 'Paku', 'Lainnya'];
 
 function Rincian({ item, onSaved }) {
@@ -25,7 +24,7 @@ function Rincian({ item, onSaved }) {
       <div>
         <h3>Keluar masuk terakhir</h3>
         {error ? <ErrorNote error={error} retry={reload} /> : !data ? <Loading rows={3} /> : (
-          <ul className="mutasi">{data.map((m) => <li key={m.id}><strong className={m.qty < 0 ? 't-red' : 't-green'}>{m.qty > 0 ? '+' : '−'}{angka(Math.abs(m.qty))}</strong><span>{JENIS[m.kind]}{m.nota_id ? <> <Link to={`/nota/${m.nota_id}`}>{m.note}</Link></> : m.note && m.note !== JENIS[m.kind] ? `, ${m.note}` : ''}</span><small>{m.by}, {waktu(m.created_at)}</small></li>)}</ul>
+          <ul className="mutasi">{data.map((m) => <li key={m.id}><strong className={m.qty < 0 ? 't-red' : 't-green'}>{m.qty > 0 ? '+' : '−'}{angka(Math.abs(m.qty))}</strong><span>{JENIS[m.kind]}{m.nota_id ? <> <Link to={`/nota/${m.nota_id}`}>{m.note}</Link>, {m.customer}</> : m.note && m.note !== JENIS[m.kind] ? `, ${m.note}` : ''}</span><small>{m.by}, {waktu(m.created_at)}</small></li>)}</ul>
         )}
       </div>
       {user.roles.includes('pemilik') && (

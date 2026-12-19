@@ -42,6 +42,9 @@ export function useApi(url, poll = 0) {
   return { ...state, stale: state.url !== url, reload: load };
 }
 
+// Jenis pergerakan stok.
+export const JENIS = { awal: 'Stok awal', masuk: 'Barang masuk', keluar: 'Keluar untuk nota', kembali: 'Kembali dari nota', koreksi: 'Koreksi stok' };
+
 const TZ = 'Asia/Jakarta';
 const nf = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 });
 const tf = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: TZ });

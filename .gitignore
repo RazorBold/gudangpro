@@ -7,3 +7,5 @@ dist
 # Dokumen customer, tidak untuk repo publik
 PRD.md
 *.pdf
+test-results
+playwright-report

@@ -11,7 +11,9 @@
     "build": "vite build",
     "start": "node --env-file-if-exists=.env server/index.js",
     "test": "node --test \"server/**/*.test.js\"",
-    "seed": "node --env-file-if-exists=.env server/seed.js"
+    "seed": "node --env-file-if-exists=.env server/seed.js",
+    "e2e": "npm run build && playwright test --project=fitur",
+    "e2e:online": "playwright test --project=online"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -27,6 +29,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.1",
     "concurrently": "^10.1.0",
     "puppeteer-core": "^26.3.0"
   }

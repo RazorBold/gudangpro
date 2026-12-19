@@ -253,8 +253,9 @@ export function createApp(db, { demo = process.env.DEMO_MODE === 'true', secure 
     }
   });
   api.get('/items/:id/mutasi', office, async (req, res) => res.json((await db.query(
-    `SELECT m.id, m.qty::float8 AS qty, m.kind, m.note, m.created_at, m.nota_id, u.name AS by FROM stock_moves m LEFT JOIN users u ON u.id=m.user_id
-     WHERE item_id=$1 ORDER BY m.id DESC LIMIT 30`, [intId(req.params.id)])).rows));
+    `SELECT m.id, m.qty::float8 AS qty, m.kind, m.note, m.created_at, m.nota_id, n.customer, u.name AS by
+     FROM stock_moves m LEFT JOIN users u ON u.id=m.user_id LEFT JOIN notas n ON n.id=m.nota_id
+     WHERE m.item_id=$1 ORDER BY m.id DESC LIMIT 30`, [intId(req.params.id)])).rows));
   api.post('/items/:id/koreksi', allow('pemilik'), async (req, res) => {
     const id = intId(req.params.id), fisik = num(req.body?.stock, 'Jumlah fisik'), note = str(req.body?.note, 'Alasan');
     await db.tx(async (tx) => {
@@ -293,6 +294,14 @@ export function createApp(db, { demo = process.env.DEMO_MODE === 'true', secure 
         GROUP BY i.id, i.name, i.unit ORDER BY i.name`, p),
     ]);
     res.json({ days: days.rows, drivers: drivers.rows, goods: goods.rows });
+  });
+  api.get('/laporan/mutasi', allow('pemilik', 'admin'), async (req, res) => {
+    const { rows } = await db.query(`SELECT m.id, m.created_at, m.qty::float8 AS qty, m.kind, m.note, m.nota_id, n.customer, i.name, i.unit, u.name AS by
+      FROM stock_moves m JOIN items i ON i.id=m.item_id LEFT JOIN notas n ON n.id=m.nota_id LEFT JOIN users u ON u.id=m.user_id
+      WHERE (m.created_at AT TIME ZONE 'Asia/Jakarta')::date BETWEEN $1::date AND $2::date
+        AND position(lower($3::text) IN lower(concat_ws(' ', i.name, i.code, i.category, n.customer, m.note))) > 0
+      ORDER BY m.created_at DESC, m.id DESC LIMIT 201`, [...reportRange(req.query), str(req.query.q, 'Pencarian', { required: false })]);
+    res.json({ rows: rows.slice(0, 200), more: rows.length > 200 });
   });
   api.get('/laporan.csv', allow('pemilik', 'admin'), async (req, res) => {
     const { rows } = await db.query(`SELECT n.no, n.nota_date::text AS tgl, n.customer, n.kind, d.name AS supir, v.plate, n.status, i.name AS barang, i.unit,
