@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: gudangpro
+    runtime: node
+    region: singapore # sama dengan region Neon
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      - key: DATABASE_URL
+        sync: false # diisi di dashboard Render, jangan ditulis di sini

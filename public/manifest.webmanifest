@@ -1,0 +1,10 @@
+{
+  "name": "GudangPro",
+  "short_name": "GudangPro",
+  "lang": "id",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef1f5",
+  "theme_color": "#12243d",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

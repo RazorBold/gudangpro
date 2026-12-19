@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.data
+*.log
+
+# Dokumen customer, tidak untuk repo publik
+PRD.md
+*.pdf
